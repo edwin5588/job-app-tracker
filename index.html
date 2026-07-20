@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beagle</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="skanlyplot.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#f7f7f6;color:#111;font-family:Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
+  a{color:#111;} a:hover{color:#555;}
+  input,button{font-family:inherit;}
+  input:focus{outline:none;}
+  button{cursor:pointer;}
+  .hidden{display:none !important;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  ::selection{background:#111;color:#fff}
+
+  .center-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;}
+  .card{width:420px;background:#fff;border:1px solid #e3e3e0;padding:48px 44px;display:flex;flex-direction:column;gap:22px;animation:fadeUp .4s ease both;}
+  .logo{width:28px;height:28px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:15px;}
+  .btn{border:1px solid #cfcfcc;background:#fff;font-size:13px;}
+  .btn:hover{background:#f4f4f2;}
+  .btn-primary{background:#111;border-color:#111;color:#fff;}
+  .btn-primary:hover{background:#333;}
+
+  .spinner{width:22px;height:22px;border:2px solid #ddd;border-top-color:#111;border-radius:50%;animation:spin .8s linear infinite;}
+
+  #topbar{height:50px;background:#fff;border-bottom:1px solid #ddd;display:flex;align-items:center;padding:0 20px;gap:24px;flex-shrink:0;}
+  .tab-btn{border:none;background:none;padding:0 14px;font-size:13px;height:100%;border-bottom:2px solid transparent;color:#888;display:flex;align-items:center;gap:6px;}
+  .tab-btn:hover{color:#111;}
+  .tab-btn.active{border-bottom-color:#111;color:#111;font-weight:bold;}
+  .tab-count{font-size:11px;background:#f0f0ee;padding:1px 6px;color:#666;}
+
+  .toolbar{display:flex;align-items:center;gap:10px;padding:12px 20px;background:#fff;border-bottom:1px solid #e5e5e2;}
+  .search-input{width:220px;height:30px;border:1px solid #d5d5d2;padding:0 10px;font-size:13px;background:#fafafa;}
+  .chip{height:26px;padding:0 10px;font-size:12px;border:1px solid #ddd;background:#fff;color:#555;}
+  .chip:hover{border-color:#999;}
+  .chip.active{background:#111;color:#fff;border-color:#111;}
+
+  table.tracker{border-collapse:collapse;width:100%;min-width:1080px;}
+  table.tracker th{padding:7px 12px;font-size:11px;font-weight:bold;color:#666;text-transform:uppercase;letter-spacing:.5px;background:#f0f0ee;border-bottom:1px solid #ddd;text-align:left;position:sticky;top:0;}
+  table.tracker td{padding:6px 12px;font-size:13px;border-bottom:1px solid #ececea;vertical-align:middle;}
+  table.tracker tr:hover{background:#f6f6f4;}
+  table.tracker tr.selected{background:#f0f0ee;}
+  .row-company{font-weight:bold;}
+  .row-role{font-size:12px;color:#666;}
+  .status-pill{display:inline-block;padding:2px 8px;font-size:12px;font-weight:bold;}
+  .notes-input{width:100%;border:none;background:transparent;font-size:12px;color:#333;padding:4px 6px;}
+  .notes-input:focus{background:#fff;box-shadow:inset 0 0 0 1px #bbb;}
+
+  .footer-line{padding:8px 20px;background:#fff;border-top:1px solid #e5e5e2;font-size:12px;color:#888;}
+
+  .panel{max-width:760px;margin:0 auto;padding:24px 20px;display:flex;flex-direction:column;gap:0;}
+  .feed-item{display:flex;gap:12px;padding:12px 0;border-top:1px solid #e5e5e2;align-items:flex-start;}
+  .feed-dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex-shrink:0;}
+  .badge{padding:1px 7px;font-size:11px;font-weight:bold;}
+  .small-btn{height:24px;padding:0 10px;font-size:11px;border:1px solid #d5d5d2;background:#fff;}
+  .small-btn:hover{background:#f0f0ee;}
+
+  .account-card{background:#fff;border:1px solid #e3e3e0;padding:16px;display:flex;align-items:center;gap:14px;}
+  .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;color:#fff;}
+  .danger-btn{color:#a12727;}
+  .danger-btn:hover{background:#fbe4e4;}
+
+  #drawer{position:fixed;top:50px;right:0;bottom:0;width:400px;background:#fff;border-left:1px solid #ddd;box-shadow:-8px 0 24px rgba(0,0,0,.06);display:flex;flex-direction:column;z-index:10;animation:fadeUp .2s ease both;}
+  #oauth-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:center;justify-content:center;}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111;color:#fff;font-size:13px;padding:10px 18px;z-index:30;animation:fadeUp .25s ease both;}
+
+  .flow-stat{flex:1;background:#fff;border:1px solid #e3e3e0;padding:14px 16px;display:flex;flex-direction:column;gap:2px;}
+  .flow-box{background:#fff;border:1px solid #e3e3e0;padding:20px 24px;}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="screen-login" class="center-screen">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="logo">B</div>
+      <div style="font-size:18px;font-weight:bold;letter-spacing:-0.2px;">Beagle</div>
+    </div>
+    <div style="font-size:26px;font-weight:bold;line-height:1.2;letter-spacing:-0.4px;">Your job search, tracked automatically.</div>
+    <div style="font-size:14px;color:#555;line-height:1.5;">Connect your Gmail. We read up to 12 months of email, find every "thanks for applying", interview invite, and rejection — and keep a live spreadsheet for you.</div>
+    <button id="btn-start-login" class="btn" style="display:flex;align-items:center;justify-content:center;gap:10px;height:46px;font-weight:bold;">
+      <span style="width:20px;height:20px;border:1px solid #ddd;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#4285F4;">G</span>
+      Continue with Google
+    </button>
+    <div style="font-size:11px;color:#999;line-height:1.5;border-top:1px solid #eee;padding-top:14px;">Read-only access. We never send email on your behalf. You can connect multiple Gmail accounts once inside.</div>
+  </div>
+</div>
+
+<!-- ===================== SCANNING ===================== -->
+<div id="screen-scanning" class="center-screen hidden">
+  <div style="width:420px;display:flex;flex-direction:column;gap:18px;">
+    <div class="spinner"></div>
+    <div id="scan-steps"></div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="screen-app" class="hidden" style="min-height:100vh;display:flex;flex-direction:column;">
+  <div id="topbar">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="logo" style="width:22px;height:22px;font-size:12px;">B</div>
+      <span style="font-weight:bold;font-size:14px;">Beagle</span>
+    </div>
+    <div id="tabs" style="display:flex;gap:4px;height:100%;"></div>
+    <div style="flex:1;"></div>
+    <div id="sync-line" style="font-size:12px;color:#888;"></div>
+    <div style="width:28px;height:28px;border-radius:50%;background:#e8e2d8;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#6b5d43;">A</div>
+  </div>
+
+  <!-- TRACKER TAB -->
+  <div id="tab-tracker" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+    <div class="toolbar">
+      <input id="search-input" class="search-input" placeholder="Search company or role…" />
+      <div id="chips" style="display:flex;gap:6px;"></div>
+      <div style="flex:1;"></div>
+      <button id="btn-import" class="btn">Import sheet</button>
+      <button id="btn-export" class="btn btn-primary">Export .xlsx</button>
+    </div>
+    <div style="flex:1;overflow:auto;">
+      <table class="tracker">
+        <thead>
+          <tr>
+            <th>Company / Role</th><th>Status</th><th>Applied</th><th>Updated</th><th>Inbox</th><th>Email</th><th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="tracker-rows"></tbody>
+      </table>
+    </div>
+    <div id="footer-line" class="footer-line"></div>
+  </div>
+
+  <!-- ACTIVITY TAB -->
+  <div id="tab-activity" class="hidden" style="flex:1;overflow:auto;">
+    <div class="panel">
+      <div style="font-size:13px;color:#666;padding-bottom:14px;">Everything the scanner classified, newest first. Fix anything it got wrong.</div>
+      <div id="feed-list"></div>
+    </div>
+  </div>
+
+  <!-- ACCOUNTS TAB -->
+  <div id="tab-accounts" class="hidden" style="flex:1;overflow:auto;">
+    <div class="panel" style="max-width:760px;gap:24px;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:14px;font-weight:bold;">Connected inboxes</div>
+        <div id="account-list"></div>
+        <button id="btn-open-oauth" class="btn" style="height:40px;border:1px dashed #bbb;background:none;color:#555;">+ Connect another Gmail</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:14px;font-weight:bold;">Import an existing tracker</div>
+        <div style="font-size:12px;color:#666;">Already tracking in a spreadsheet? Merge it in — we de-duplicate by company + role.</div>
+        <div style="display:flex;gap:10px;">
+          <button id="btn-import-sheets" class="btn" style="flex:1;height:64px;font-weight:bold;">Connect Google Sheets</button>
+          <button id="btn-import-excel" class="btn" style="flex:1;height:64px;font-weight:bold;">Upload Excel (.xlsx / .csv)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOW TAB -->
+  <div id="tab-flow" class="hidden" style="flex:1;overflow:auto;">
+    <div class="panel" style="max-width:960px;gap:16px;">
+      <div id="flow-stats" style="display:flex;gap:10px;"></div>
+      <div class="flow-box">
+        <div style="font-size:13px;font-weight:bold;padding-bottom:4px;">Application flow</div>
+        <div style="font-size:12px;color:#888;padding-bottom:12px;">Where your applications came from, and where they stand today.</div>
+        <div id="flow-plot" style="width:100%;height:360px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMAIL DRAWER -->
+  <div id="drawer" class="hidden"></div>
+
+  <!-- OAUTH MODAL -->
+  <div id="oauth-overlay" class="hidden">
+    <div id="oauth-modal" style="width:380px;background:#fff;border-radius:8px;padding:28px;display:flex;flex-direction:column;gap:16px;animation:fadeUp .2s ease both;">
+      <div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#555;">
+        <span style="width:20px;height:20px;border:1px solid #ddd;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#4285F4;">G</span>
+        Sign in with Google
+      </div>
+      <div style="font-size:16px;font-weight:bold;">Choose an account</div>
+      <div style="font-size:12px;color:#888;">to continue to Beagle</div>
+      <div id="oauth-choices"></div>
+      <div style="font-size:11px;color:#999;border-top:1px solid #eee;padding-top:12px;line-height:1.5;">Beagle will get read-only access to messages from the last 12 months.</div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden"></div>
+</div>
+
+<script>
+const STATUS = {
+  'Applied':        { bg: '#e8f1fb', fg: '#1a56a8' },
+  'Interviewing':   { bg: '#fdf3d7', fg: '#8a6100' },
+  'Offer':          { bg: '#e2f5e6', fg: '#176b2c' },
+  'Rejected':       { bg: '#fbe4e4', fg: '#a12727' },
+  'Not considering':{ bg: '#efefef', fg: '#666666' },
+};
+
+const state = {
+  screen: 'login', scanStep: -1, tab: 'tracker',
+  query: '', filter: 'All', selectedId: null,
+  showOauth: false, toast: null,
+  accounts: [],
+  apps: [],
+  feed: [],
+  oauthCandidates: [],
+};
+
+async function api(path, opts) {
+  const res = await fetch('/api' + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
+  return res.json();
+}
+
+async function loadState() {
+  const data = await api('/state');
+  state.apps = data.apps;
+  state.accounts = data.accounts;
+  state.feed = data.feed;
+  state.oauthCandidates = data.oauthCandidates;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  clearTimeout(toastTimer);
+  state.toast = msg;
+  render();
+  toastTimer = setTimeout(() => { state.toast = null; render(); }, 3200);
+}
+
+function kindStyle(kind) {
+  if (kind === 'Application confirmation') return STATUS['Applied'];
+  if (kind === 'Application update') return STATUS['Interviewing'];
+  if (kind === 'Rejection') return STATUS['Rejected'];
+  return STATUS['Not considering'];
+}
+
+
+async function addImported(source) {
+  const data = await api('/apps/import', { method: 'POST', body: JSON.stringify({ source }) });
+  state.apps = state.apps.concat(data.created);
+  state.tab = 'tracker';
+  render();
+  showToast('Imported ' + data.created.length + ' rows from ' + source + ' — duplicates skipped');
+}
+
+function el(tag, props, children) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    if (k === 'style') Object.assign(e.style, props.style);
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2).toLowerCase(), props[k]);
+    else if (k === 'class') e.className = props[k];
+    else if (k === 'html') e.innerHTML = props[k];
+    else e.setAttribute(k, props[k]);
+  }
+  (children || []).forEach(c => { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+
+function render() {
+  document.getElementById('screen-login').classList.toggle('hidden', state.screen !== 'login');
+  document.getElementById('screen-scanning').classList.toggle('hidden', state.screen !== 'scanning');
+  document.getElementById('screen-app').classList.toggle('hidden', state.screen !== 'app');
+
+  if (state.screen === 'scanning') renderScanning();
+  if (state.screen === 'app') renderApp();
+
+  // toast
+  const toastEl = document.getElementById('toast');
+  if (state.toast) { toastEl.textContent = state.toast; toastEl.classList.remove('hidden'); }
+  else toastEl.classList.add('hidden');
+}
+
+function renderScanning() {
+  const stepsDef = ['Connecting to Gmail', 'Reading 12 months of email (2,418 messages)', 'Classifying job-related threads', 'Building your tracker'];
+  const container = document.getElementById('scan-steps');
+  container.innerHTML = '';
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.gap = '10px';
+  stepsDef.forEach((label, i) => {
+    const mark = i < state.scanStep ? '✓' : (i === state.scanStep ? '›' : '·');
+    const color = i < state.scanStep ? '#176b2c' : (i === state.scanStep ? '#111' : '#bbb');
+    container.appendChild(el('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', color } }, [
+      el('span', { style: { width: '16px', display: 'inline-block', fontWeight: 'bold' } }, [mark]),
+      label,
+    ]));
+  });
+}
+
+function renderApp() {
+  renderTabs();
+  document.getElementById('sync-line').textContent = state.accounts.length + ' inboxes · last scan 2 min ago';
+
+  document.getElementById('tab-tracker').classList.toggle('hidden', state.tab !== 'tracker');
+  document.getElementById('tab-activity').classList.toggle('hidden', state.tab !== 'activity');
+  document.getElementById('tab-accounts').classList.toggle('hidden', state.tab !== 'accounts');
+  document.getElementById('tab-flow').classList.toggle('hidden', state.tab !== 'flow');
+
+  if (state.tab === 'tracker') renderTracker();
+  if (state.tab === 'activity') renderActivity();
+  if (state.tab === 'accounts') renderAccounts();
+  if (state.tab === 'flow') renderFlow();
+
+  renderDrawer();
+
+  document.getElementById('oauth-overlay').classList.toggle('hidden', !state.showOauth);
+  if (state.showOauth) renderOauth();
+}
+
+function renderTabs() {
+  const pendingCount = state.feed.filter(f => f.state === 'pending').length;
+  const tabsDef = [
+    { key: 'tracker', label: 'Tracker', count: String(state.apps.length) },
+    { key: 'activity', label: 'Activity', count: pendingCount > 0 ? pendingCount + ' to review' : String(state.feed.length) },
+    { key: 'flow', label: 'Flow', count: String(state.apps.length) },
+    { key: 'accounts', label: 'Accounts', count: String(state.accounts.length) },
+  ];
+  const container = document.getElementById('tabs');
+  container.innerHTML = '';
+  tabsDef.forEach(t => {
+    const btn = el('button', {
+      class: 'tab-btn' + (state.tab === t.key ? ' active' : ''),
+      onClick: () => { state.tab = t.key; state.selectedId = null; render(); },
+    }, [t.label, el('span', { class: 'tab-count' }, [t.count])]);
+    container.appendChild(btn);
+  });
+}
+
+function renderTracker() {
+  // chips
+  const chipDefs = ['All'].concat(Object.keys(STATUS));
+  const chipsEl = document.getElementById('chips');
+  chipsEl.innerHTML = '';
+  chipDefs.forEach(label => {
+    const active = state.filter === label;
+    const count = label === 'All' ? state.apps.length : state.apps.filter(a => a.status === label).length;
+    chipsEl.appendChild(el('button', {
+      class: 'chip' + (active ? ' active' : ''),
+      onClick: () => { state.filter = label; render(); },
+    }, [label + ' (' + count + ')']));
+  });
+
+  const searchInput = document.getElementById('search-input');
+  if (document.activeElement !== searchInput) searchInput.value = state.query;
+  searchInput.oninput = (ev) => { state.query = ev.target.value; render(); };
+
+  const q = state.query.trim().toLowerCase();
+  const filtered = state.apps.filter(a =>
+    (state.filter === 'All' || a.status === state.filter) &&
+    (!q || (a.company + ' ' + a.role).toLowerCase().includes(q))
+  );
+
+  const tbody = document.getElementById('tracker-rows');
+  tbody.innerHTML = '';
+  filtered.forEach(a => {
+    const sc = STATUS[a.status];
+    const select = () => { state.selectedId = a.id; render(); };
+    const tr = el('tr', { class: state.selectedId === a.id ? 'selected' : '' }, [
+      el('td', { onClick: select }, [
+        el('div', { class: 'row-company' }, [a.company]),
+        el('div', { class: 'row-role' }, [a.role]),
+      ]),
+      el('td', { onClick: select }, [
+        el('span', { class: 'status-pill', style: { background: sc.bg, color: sc.fg } }, [a.status]),
+      ]),
+      el('td', { onClick: select }, [a.applied]),
+      el('td', { onClick: select }, [a.updated]),
+      el('td', { onClick: select, style: { color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '190px' } }, [a.account]),
+      el('td', {}, [el('a', { href: '#', onClick: (ev) => { ev.preventDefault(); select(); }, style: { fontSize: '12px', textDecoration: 'underline' } }, ['View'])]),
+      el('td', {}, [el('input', {
+        class: 'notes-input', value: a.notes, placeholder: 'Add note…',
+        onInput: (ev) => { a.notes = ev.target.value; },
+        onChange: (ev) => { api('/apps/' + a.id, { method: 'PATCH', body: JSON.stringify({ notes: ev.target.value }) }); },
+      })]),
+    ]);
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('footer-line').textContent =
+    filtered.length + ' of ' + state.apps.length + ' applications · sorted by last update · statuses update automatically as new email arrives';
+
+  document.getElementById('btn-import').onclick = () => { state.tab = 'accounts'; render(); };
+  document.getElementById('btn-export').onclick = () => showToast('Exported Beagle — Job Search.xlsx (' + state.apps.length + ' rows)');
+}
+
+function renderActivity() {
+  const list = document.getElementById('feed-list');
+  list.innerHTML = '';
+  state.feed.forEach(e => {
+    const ks = kindStyle(e.kind);
+    const meta = e.when + ' · ' + e.acct + ' · confidence ' + e.conf;
+    const item = el('div', { class: 'feed-item' }, [
+      el('div', { class: 'feed-dot', style: { background: ks.fg } }),
+      el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '4px' } }, [
+        el('div', { style: { fontSize: '13px', lineHeight: '1.4' }, html: 'Classified <b>"' + e.subject + '"</b> as <span class="badge" style="background:' + ks.bg + ';color:' + ks.fg + '">' + e.kind + '</span>' }),
+        el('div', { style: { fontSize: '11px', color: '#999' } }, [meta]),
+      ]),
+    ]);
+    if (e.state === 'pending') {
+      item.appendChild(el('div', { style: { display: 'flex', gap: '6px' } }, [
+        el('button', { class: 'small-btn', onClick: () => { e.state = 'confirmed'; render(); api('/feed/' + e.id, { method: 'PATCH', body: JSON.stringify({ state: 'confirmed' }) }); } }, ['Confirm']),
+        el('button', { class: 'small-btn', onClick: () => { state.tab = 'tracker'; state.selectedId = e.appId; render(); } }, ['Fix']),
+      ]));
+    } else if (e.state === 'confirmed') {
+      item.appendChild(el('span', { style: { fontSize: '11px', color: '#176b2c', fontWeight: 'bold' } }, ['Confirmed ✓']));
+    }
+    list.appendChild(item);
+  });
+}
+
+function renderAccounts() {
+  const list = document.getElementById('account-list');
+  list.innerHTML = '';
+  state.accounts.forEach(a => {
+    const appsFound = state.apps.filter(x => x.account === a.email).length;
+    list.appendChild(el('div', { class: 'account-card' }, [
+      el('div', { class: 'avatar', style: { background: a.color } }, [a.email[0].toUpperCase()]),
+      el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '2px' } }, [
+        el('div', { style: { fontSize: '13px', fontWeight: 'bold' } }, [a.email]),
+        el('div', { style: { fontSize: '11px', color: '#888' } }, [a.msgs.toLocaleString() + ' messages scanned · last sync ' + a.last + ' · ' + appsFound + ' applications found']),
+      ]),
+      el('button', { class: 'small-btn', onClick: () => { api('/accounts/' + encodeURIComponent(a.email) + '/rescan', { method: 'POST' }); showToast('Re-scanning ' + a.email + '…'); } }, ['Re-scan']),
+      el('button', { class: 'small-btn danger-btn', onClick: () => { api('/accounts/' + encodeURIComponent(a.email), { method: 'DELETE' }); state.accounts = state.accounts.filter(x => x.email !== a.email); render(); showToast('Disconnected ' + a.email); } }, ['Remove']),
+    ]));
+  });
+  document.getElementById('btn-open-oauth').onclick = () => { state.showOauth = true; render(); };
+  document.getElementById('btn-import-sheets').onclick = () => addImported('Google Sheets');
+  document.getElementById('btn-import-excel').onclick = () => addImported('Job Search 2026.xlsx');
+}
+
+function renderFlow() {
+  const total = state.apps.length;
+
+  renderSkanlyPlot('flow-plot', state.apps, STATUS);
+
+  const nInt = state.apps.filter(a => a.status === 'Interviewing').length;
+  const nOff = state.apps.filter(a => a.status === 'Offer').length;
+  const nRej = state.apps.filter(a => a.status === 'Rejected').length;
+  const responded = nInt + nOff + nRej;
+  const statsDef = [
+    { label: 'Applications', value: String(total), color: '#111' },
+    { label: 'Interviewing', value: String(nInt), color: STATUS['Interviewing'].fg },
+    { label: 'Offers', value: String(nOff), color: STATUS['Offer'].fg },
+    { label: 'Response rate', value: Math.round(responded / Math.max(1, total) * 100) + '%', color: '#111' },
+  ];
+  const statsEl = document.getElementById('flow-stats');
+  statsEl.innerHTML = '';
+  statsDef.forEach(s => {
+    statsEl.appendChild(el('div', { class: 'flow-stat' }, [
+      el('div', { style: { fontSize: '24px', fontWeight: 'bold', color: s.color } }, [s.value]),
+      el('div', { style: { fontSize: '11px', color: '#888', textTransform: 'uppercase', letterSpacing: '.5px' } }, [s.label]),
+    ]));
+  });
+}
+
+function renderDrawer() {
+  const drawer = document.getElementById('drawer');
+  const sel = state.apps.find(a => a.id === state.selectedId);
+  if (!sel) { drawer.classList.add('hidden'); drawer.innerHTML = ''; return; }
+  drawer.classList.remove('hidden');
+  drawer.innerHTML = '';
+
+  drawer.appendChild(el('div', { style: { display: 'flex', alignItems: 'center', padding: '14px 18px', borderBottom: '1px solid #eee', gap: '10px' } }, [
+    el('div', { style: { flex: '1', fontSize: '13px', fontWeight: 'bold' } }, [sel.company + ' — ' + sel.role]),
+    el('button', { style: { border: 'none', background: 'none', fontSize: '16px', color: '#888' }, onClick: () => { state.selectedId = null; render(); } }, ['✕']),
+  ]));
+
+  const body = el('div', { style: { flex: '1', overflow: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '16px' } });
+
+  body.appendChild(el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, [
+    el('div', { style: { fontSize: '11px', color: '#999', textTransform: 'uppercase', letterSpacing: '.5px', fontWeight: 'bold' } }, ['Latest email']),
+    el('div', { style: { border: '1px solid #e5e5e2', padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', background: '#fafafa' } }, [
+      el('div', { style: { fontSize: '13px', fontWeight: 'bold' } }, [sel.subject]),
+      el('div', { style: { fontSize: '11px', color: '#888' } }, [sel.from + ' · ' + sel.updated + ' · to ' + sel.account]),
+      el('div', { style: { fontSize: '12px', color: '#444', lineHeight: '1.5' } }, [sel.snippet]),
+      el('a', { href: '#', onClick: (ev) => ev.preventDefault(), style: { fontSize: '12px' } }, ['Open in Gmail ↗']),
+    ]),
+  ]));
+
+  body.appendChild(el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, [
+    el('div', { style: { fontSize: '11px', color: '#999', textTransform: 'uppercase', letterSpacing: '.5px', fontWeight: 'bold' } }, ['Classification']),
+    el('div', { style: { fontSize: '12px', color: '#444' }, html: 'Detected as <b>' + sel.kind + '</b> with ' + sel.confidence + ' confidence.' }),
+  ]));
+
+  const statusOptions = el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } });
+  Object.keys(STATUS).forEach(label => {
+    const active = sel.status === label;
+    statusOptions.appendChild(el('button', {
+      style: {
+        height: '28px', padding: '0 12px', fontSize: '12px', border: '1px solid ' + (active ? STATUS[label].fg : '#ddd'),
+        background: active ? STATUS[label].bg : '#fff', color: active ? STATUS[label].fg : '#555', fontWeight: active ? 'bold' : 'normal',
+      },
+      onClick: () => {
+        sel.status = label; sel.updated = 'Jul 10'; render(); showToast(sel.company + ' → ' + label);
+        api('/apps/' + sel.id, { method: 'PATCH', body: JSON.stringify({ status: label }) });
+      },
+    }, [label]));
+  });
+  body.appendChild(el('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, [
+    el('div', { style: { fontSize: '11px', color: '#999', textTransform: 'uppercase', letterSpacing: '.5px', fontWeight: 'bold' } }, ['Set status']),
+    statusOptions,
+  ]));
+
+  drawer.appendChild(body);
+}
+
+function renderOauth() {
+  const container = document.getElementById('oauth-choices');
+  container.innerHTML = '';
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.gap = '8px';
+  state.oauthCandidates.forEach(c => {
+    container.appendChild(el('button', {
+      class: 'btn', style: { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', border: '1px solid #eee', textAlign: 'left' },
+      onClick: async () => {
+        const account = await api('/accounts', { method: 'POST', body: JSON.stringify({ email: c.email }) });
+        state.showOauth = false;
+        state.accounts = state.accounts.concat([account]);
+        state.oauthCandidates = state.oauthCandidates.filter(x => x.email !== c.email);
+        render();
+        showToast('Connected ' + c.email + ' — scanning 12 months of email…');
+      },
+    }, [
+      el('span', { style: { width: '28px', height: '28px', borderRadius: '50%', background: c.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 'bold' } }, [c.email[0].toUpperCase()]),
+      el('span', { style: { fontSize: '13px' } }, [c.email]),
+    ]));
+  });
+}
+
+document.getElementById('btn-start-login').addEventListener('click', () => { window.location.href = '/auth/login'; });
+document.getElementById('oauth-overlay').addEventListener('click', (ev) => {
+  if (ev.target.id === 'oauth-overlay') { state.showOauth = false; render(); }
+});
+document.getElementById('oauth-modal').addEventListener('click', (ev) => ev.stopPropagation());
+
+async function init() {
+  const me = await fetch('/auth/me').then(r => r.json());
+  if (me.authenticated) {
+    await loadState();
+    state.screen = 'app';
+  }
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
